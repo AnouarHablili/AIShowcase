@@ -1,0 +1,38 @@
+app = "myportfolio-web"
+primary_region = "iad"   # USA East (Virginia)
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ASPNETCORE_ENVIRONMENT = "Production"
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED = "true"
+  ASPNETCORE_URLS = "http://0.0.0.0:8080"
+
+[http_service]
+  auto_start_machines = true
+  auto_stop_machines = false
+  force_https = true
+  internal_port = 8080
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.http_options.response.headers]
+    X-Frame-Options = "SAMEORIGIN"
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+  [http_service.concurrency]
+    hard_limit = 100
+    soft_limit = 80
+    type = "connections"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "256mb"

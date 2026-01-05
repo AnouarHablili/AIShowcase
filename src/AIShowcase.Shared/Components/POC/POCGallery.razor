@@ -1,0 +1,77 @@
+@namespace AIShowcase.Shared.Components.POC
+@using AIShowcase.Shared.Models
+@using AIShowcase.Shared.Services
+
+<div class="poc-gallery-container">
+    @if (POCs == null || !POCs.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-inbox display-1 text-muted"></i>
+            <p class="text-muted mt-3">No POCs available at the moment.</p>
+        </div>
+    }
+    else
+    {
+        <div class="poc-grid">
+            @foreach (var poc in POCs)
+            {
+                <POCCard POC="@poc" />
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .poc-gallery-container {
+        width: 100%;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 3.3rem 1.1rem;
+    }
+
+    .poc-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.4rem;
+        padding: 0.55rem 0;
+    }
+
+    /* Large screens - 3 cards per row */
+    @@media (max-width: 1400px) {
+        .poc-grid {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.1rem;
+        }
+    }
+
+    /* Medium-large screens - 2 cards per row */
+    @@media (max-width: 1100px) {
+        .poc-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.1rem;
+        }
+    }
+
+    /* Tablets - 2 cards per row */
+    @@media (max-width: 900px) {
+        .poc-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.1rem;
+        }
+    }
+
+    /* Mobile screens - 1 card per row */
+    @@media (max-width: 768px) {
+        .poc-grid {
+            grid-template-columns: 1fr;
+            gap: 1.1rem;
+        }
+    }
+</style>
+
+@code {
+    [Parameter]
+    public IEnumerable<POCMetadata>? POCs { get; set; }
+}
