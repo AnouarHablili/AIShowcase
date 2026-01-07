@@ -1,0 +1,423 @@
+@namespace AIShowcase.Mcp.Components
+@using AIShowcase.Mcp.ViewModels
+@using AIShowcase.Mcp.Protocol
+@using AIShowcase.Mcp.Server
+@inject McpDashboardViewModel ViewModel
+
+<div class="mcp-dashboard">
+    <!-- Hero Header -->
+    <div class="mcp-hero">
+        <span class="hero-badge"><i class="bi bi-plug"></i> Model Context Protocol</span>
+        <h1>MCP Server Dashboard</h1>
+        <p class="hero-subtitle">Explore the <span class="highlight">bleeding-edge</span> AI context protocol</p>
+    </div>
+
+    <!-- Server Status -->
+    <div class="server-status-card">
+        <div class="status-header">
+            <div class="status-indicator @(ServerInfo != null ? "online" : "offline")">
+                <span class="status-dot"></span>
+                <span>@(ServerInfo != null ? "Online" : "Offline")</span>
+            </div>
+            <button class="refresh-btn" @onclick="RefreshStatus">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+        </div>
+        
+        @if (ServerInfo != null)
+        {
+            <div class="status-grid">
+                <div class="status-item">
+                    <span class="status-label">Server</span>
+                    <span class="status-value">@ServerInfo.Name</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Version</span>
+                    <span class="status-value">@ServerInfo.Version</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Protocol</span>
+                    <span class="status-value">@ServerInfo.ProtocolVersion</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Connections</span>
+                    <span class="status-value">@ServerInfo.ActiveConnections</span>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="tab-navigation">
+        <button class="tab-btn @(_activeTab == "tools" ? "active" : "")" @onclick="@(() => SetTab("tools"))">
+            <i class="bi bi-tools"></i>
+            <span>Tools (@Tools.Count)</span>
+        </button>
+        <button class="tab-btn @(_activeTab == "resources" ? "active" : "")" @onclick="@(() => SetTab("resources"))">
+            <i class="bi bi-folder2-open"></i>
+            <span>Resources (@Resources.Count)</span>
+        </button>
+        <button class="tab-btn @(_activeTab == "playground" ? "active" : "")" @onclick="@(() => SetTab("playground"))">
+            <i class="bi bi-terminal"></i>
+            <span>Playground</span>
+        </button>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+        @if (_activeTab == "tools")
+        {
+            <div class="tools-panel">
+                <div class="panel-header">
+                    <h3><i class="bi bi-tools"></i> Available Tools</h3>
+                    <p class="panel-description">Tools that AI assistants can invoke to interact with your workspace</p>
+                </div>
+
+                <div class="tools-grid">
+                    @foreach (var tool in Tools)
+                    {
+                        <div class="tool-card @(_selectedTool?.Name == tool.Name ? "selected" : "")" @onclick="() => SelectTool(tool)">
+                            <div class="tool-header">
+                                <i class="bi @GetToolIcon(tool.Name)"></i>
+                                <h4>@tool.Name</h4>
+                            </div>
+                            <p class="tool-description">@tool.Description</p>
+                            @if (tool.InputSchema?.Required?.Count > 0)
+                            {
+                                <div class="tool-params">
+                                    <span class="param-label">Required:</span>
+                                    @foreach (var param in tool.InputSchema.Required)
+                                    {
+                                        <span class="param-tag">@param</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (_selectedTool != null)
+                {
+                    <div class="tool-detail-panel">
+                        <h4>@_selectedTool.Name Schema</h4>
+                        <pre class="schema-json">@FormatToolSchema(_selectedTool)</pre>
+                        
+                        <div class="tool-test-section">
+                            <h5>Test Tool</h5>
+                            @if (_selectedTool.InputSchema?.Properties != null)
+                            {
+                                @foreach (var prop in _selectedTool.InputSchema.Properties)
+                                {
+                                    <div class="input-group">
+                                        <label>@prop.Key @(IsRequired(prop.Key) ? "*" : "")</label>
+                                        <input type="text" @bind="_toolArgs[prop.Key]" placeholder="@prop.Value.Description" />
+                                    </div>
+                                }
+                            }
+                            <button class="execute-btn" @onclick="ExecuteSelectedTool" disabled="@_isExecuting">
+                                @if (_isExecuting)
+                                {
+                                    <span class="spinner-border spinner-border-sm"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-play-fill"></i>
+                                }
+                                <span>Execute</span>
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_activeTab == "resources")
+        {
+            <div class="resources-panel">
+                <div class="panel-header">
+                    <h3><i class="bi bi-folder2-open"></i> Available Resources</h3>
+                    <p class="panel-description">Contextual data that AI assistants can read from your workspace</p>
+                </div>
+
+                <div class="resources-list">
+                    @foreach (var resource in Resources)
+                    {
+                        <div class="resource-item" @onclick="() => ReadResource(resource.Uri)">
+                            <div class="resource-icon">
+                                <i class="bi bi-file-earmark-code"></i>
+                            </div>
+                            <div class="resource-info">
+                                <span class="resource-name">@resource.Name</span>
+                                <span class="resource-uri">@resource.Uri</span>
+                                <span class="resource-desc">@resource.Description</span>
+                            </div>
+                            <div class="resource-actions">
+                                <span class="mime-type">@(resource.MimeType ?? "text/plain")</span>
+                                <i class="bi bi-chevron-right"></i>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (ResourceTemplates.Count > 0)
+                {
+                    <div class="templates-section">
+                        <h4><i class="bi bi-braces"></i> Resource Templates</h4>
+                        @foreach (var template in ResourceTemplates)
+                        {
+                            <div class="template-item">
+                                <span class="template-name">@template.Name</span>
+                                <code class="template-uri">@template.UriTemplate</code>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else if (_activeTab == "playground")
+        {
+            <div class="playground-panel">
+                <div class="panel-header">
+                    <h3><i class="bi bi-terminal"></i> JSON-RPC Playground</h3>
+                    <p class="panel-description">Send raw MCP protocol messages to the server</p>
+                </div>
+
+                <div class="playground-grid">
+                    <div class="request-section">
+                        <label>Request Method</label>
+                        <select @bind="_playgroundMethod">
+                            <option value="initialize">initialize</option>
+                            <option value="ping">ping</option>
+                            <option value="tools/list">tools/list</option>
+                            <option value="tools/call">tools/call</option>
+                            <option value="resources/list">resources/list</option>
+                            <option value="resources/read">resources/read</option>
+                        </select>
+
+                        <label>Parameters (JSON)</label>
+                        <textarea class="params-input" @bind="_playgroundParams" rows="8" placeholder='{"key": "value"}'></textarea>
+
+                        <button class="send-btn" @onclick="SendPlaygroundRequest" disabled="@_isExecuting">
+                            @if (_isExecuting)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-send"></i>
+                            }
+                            <span>Send Request</span>
+                        </button>
+                    </div>
+
+                    <div class="response-section">
+                        <label>Response</label>
+                        <pre class="response-output">@_playgroundResponse</pre>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Result Display -->
+    @if (!string.IsNullOrEmpty(_resultJson))
+    {
+        <div class="result-panel">
+            <div class="result-header">
+                <h4><i class="bi bi-code-square"></i> Result</h4>
+                <button class="close-btn" @onclick="ClearResult">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>
+            <pre class="result-json">@_resultJson</pre>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="error-panel">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>@_errorMessage</span>
+            <button class="close-btn" @onclick="() => _errorMessage = null">
+                <i class="bi bi-x"></i>
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private string _activeTab = "tools";
+    private McpTool? _selectedTool;
+    private Dictionary<string, string> _toolArgs = new();
+    private bool _isExecuting;
+    private string? _resultJson;
+    private string? _errorMessage;
+    
+    private string _playgroundMethod = "ping";
+    private string _playgroundParams = "";
+    private string _playgroundResponse = "// Response will appear here";
+
+    private ServerDisplayInfo? ServerInfo { get; set; }
+    private IReadOnlyList<McpTool> Tools { get; set; } = [];
+    private IReadOnlyList<McpResource> Resources { get; set; } = [];
+    private IReadOnlyList<McpResourceTemplate> ResourceTemplates { get; set; } = [];
+
+    protected override void OnInitialized()
+    {
+        RefreshStatus();
+    }
+
+    private void RefreshStatus()
+    {
+        ServerInfo = ViewModel.GetServerInfo();
+        Tools = ViewModel.GetTools();
+        Resources = ViewModel.GetResources();
+        ResourceTemplates = ViewModel.GetResourceTemplates();
+        StateHasChanged();
+    }
+
+    private void SetTab(string tab)
+    {
+        _activeTab = tab;
+        _selectedTool = null;
+        _toolArgs.Clear();
+        ClearResult();
+    }
+
+    private void SelectTool(McpTool tool)
+    {
+        _selectedTool = tool;
+        _toolArgs.Clear();
+        
+        // Initialize args dictionary
+        if (tool.InputSchema?.Properties != null)
+        {
+            foreach (var prop in tool.InputSchema.Properties)
+            {
+                _toolArgs[prop.Key] = "";
+            }
+        }
+        ClearResult();
+    }
+
+    private async Task ExecuteSelectedTool()
+    {
+        if (_selectedTool == null) return;
+        
+        _isExecuting = true;
+        _errorMessage = null;
+        
+        try
+        {
+            var args = _toolArgs
+                .Where(kvp => !string.IsNullOrWhiteSpace(kvp.Value))
+                .ToDictionary(kvp => kvp.Key, kvp => (object)kvp.Value);
+            
+            var result = await ViewModel.ExecuteToolAsync(_selectedTool.Name, args);
+            
+            if (result != null)
+            {
+                _resultJson = FormatJson(System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isExecuting = false;
+        }
+    }
+
+    private async Task ReadResource(string uri)
+    {
+        _isExecuting = true;
+        _errorMessage = null;
+        
+        try
+        {
+            var result = await ViewModel.ReadResourceAsync(uri);
+            if (result != null)
+            {
+                _resultJson = FormatJson(System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+            else
+            {
+                _errorMessage = $"Resource not found: {uri}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isExecuting = false;
+        }
+    }
+
+    private async Task SendPlaygroundRequest()
+    {
+        _isExecuting = true;
+        
+        try
+        {
+            var response = await ViewModel.SendTestRequestAsync(
+                _playgroundMethod, 
+                string.IsNullOrWhiteSpace(_playgroundParams) ? null : _playgroundParams);
+            
+            if (response != null)
+            {
+                _playgroundResponse = FormatJson(System.Text.Json.JsonSerializer.Serialize(response, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+            else
+            {
+                _playgroundResponse = "// No response (notification sent)";
+            }
+        }
+        catch (Exception ex)
+        {
+            _playgroundResponse = $"// Error: {ex.Message}";
+        }
+        finally
+        {
+            _isExecuting = false;
+        }
+    }
+
+    private void ClearResult()
+    {
+        _resultJson = null;
+        _errorMessage = null;
+    }
+
+    private bool IsRequired(string paramName) =>
+        _selectedTool?.InputSchema?.Required?.Contains(paramName) ?? false;
+
+    private string GetToolIcon(string toolName) => toolName switch
+    {
+        "file_search" => "bi-search",
+        "file_read" => "bi-file-earmark-text",
+        "code_analysis" => "bi-code-square",
+        "code_search" => "bi-braces",
+        _ => "bi-gear"
+    };
+
+    private string FormatToolSchema(McpTool tool)
+    {
+        return System.Text.Json.JsonSerializer.Serialize(tool.InputSchema, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private string FormatJson(string json)
+    {
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            return System.Text.Json.JsonSerializer.Serialize(doc, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        }
+        catch
+        {
+            return json;
+        }
+    }
+}

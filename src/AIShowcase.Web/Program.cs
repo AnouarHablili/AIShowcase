@@ -1,5 +1,7 @@
 using AIShowcase.Core.Extensions;
 using AIShowcase.Core.Features.RAG.Extensions;
+using AIShowcase.Mcp.Extensions;
+using AIShowcase.Mcp.ViewModels;
 using AIShowcase.Shared.Configuration;
 using AIShowcase.Shared.Services;
 using AIShowcase.Shared.ViewModels;
@@ -101,6 +103,10 @@ builder.Services.AddAIServices(builder.Configuration);
 // Register RAG Services (Session management, chunking, embedding, vector store, strategies)
 builder.Services.AddRAGServices(builder.Configuration);
 
+// Register MCP Server Services
+builder.Services.AddMcpServer(builder.Configuration);
+builder.Services.AddScoped<McpDashboardViewModel>();
+
 // Register JWT Token Service
 builder.Services.AddSingleton<JwtTokenService>();
 
@@ -129,6 +135,9 @@ builder.Services.AddResponseCaching();
 builder.Services.AddMemoryCache();
 
 var app = builder.Build();
+
+// Initialize MCP Server registries
+app.Services.InitializeMcpServer();
 
 // Use forwarded headers (must be before other middleware)
 app.UseForwardedHeaders();

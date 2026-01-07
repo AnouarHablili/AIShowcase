@@ -89,5 +89,20 @@ public class POCService
             DisplayOrder = 2,
             ClientFacingName = "Document Intelligence"
         });
+
+        // Register the MCP Server POC
+        RegisterPOC(new POCMetadata
+        {
+            Id = "mcp",
+            Title = "MCP Server",
+            Description = "Model Context Protocol server implementation. Expose workspace tools and resources for AI assistants. Includes file search, code analysis, and real-time SSE transport.",
+            Route = "/poc/mcp",
+            IconUrl = "/images/poc-icons/mcp.svg",
+            Technologies = new[] { "MCP", "JSON-RPC", "SSE", "C#", "Blazor" },
+            Category = "AI",
+            Status = POCStatus.Active,
+            DisplayOrder = 3,
+            ClientFacingName = "AI Context Server"
+        });
     }
 }

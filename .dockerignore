@@ -39,9 +39,6 @@ secrets.json
 # Test projects (not needed for production)
 tests/
 
-# MAUI project (not needed for web deployment)
-src/MyPortfolio.Maui/
-
 # Logs
 *.log
 

@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AIShowcase.Shared\AIShowcase.Shared.csproj" />
+    <ProjectReference Include="..\AIShowcase.Core\AIShowcase.Core.csproj" />
+    <ProjectReference Include="..\AIShowcase.Mcp\AIShowcase.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

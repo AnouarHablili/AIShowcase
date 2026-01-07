@@ -1,4 +1,4 @@
-app = "myportfolio-web"
+app = "aishowcase-web"
 primary_region = "iad"   # USA East (Virginia)
 
 [build]
